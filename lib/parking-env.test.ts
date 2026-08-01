@@ -18,7 +18,7 @@ describe("getParkingLifetimeIso", () => {
 
   it("derives PT{n}H from REGISTRATION_DURATION_HOURS when lifetime unset", () => {
     delete process.env.PARKING_LIFETIME_ISO;
-    process.env.REGISTRATION_DURATION_HOURS = "5";
-    expect(getParkingLifetimeIso()).toBe("PT5H");
+    process.env.REGISTRATION_DURATION_HOURS = "7";
+    expect(getParkingLifetimeIso()).toBe("PT7H");
   });
 });

@@ -144,7 +144,7 @@ export default async function DashboardPage({
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">viewpoint</code>{" "}
             is the run instant sent to the API.{" "}
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">duration</code>{" "}
-            (e.g. PT5H) counts from that instant. One cron job uses{" "}
+            (e.g. PT7H) counts from that instant. One cron job uses{" "}
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">30 7 * * *</code>{" "}
             (07:30 UTC daily; Hobby: one run per day). Midnight LA ≈ **06:30 UTC** (PDT) or
             **07:30 UTC** (PST); this cron uses **07:30 UTC**. Actual run may

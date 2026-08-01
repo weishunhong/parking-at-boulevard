@@ -7,7 +7,7 @@ export const TZ = process.env.TZ_DISPLAY ?? "America/Los_Angeles";
 export const MONTHLY_HOUR_CAP = num(process.env.MONTHLY_HOUR_CAP, 168);
 export const REGISTRATION_DURATION_HOURS = num(
   process.env.REGISTRATION_DURATION_HOURS,
-  5,
+  7,
 );
 
 /** Minute within the LA midnight window (hour 0–1): 0 = :00, 55 = :55. */

@@ -15,7 +15,7 @@ export function getParkingLifetimeIso(): string {
   const raw = process.env.PARKING_LIFETIME_ISO?.trim();
   if (raw) return raw;
   const n = Number(process.env.REGISTRATION_DURATION_HOURS);
-  const hours = Number.isFinite(n) ? n : 5;
+  const hours = Number.isFinite(n) ? n : 7;
   const h = Math.max(1, Math.round(hours));
   return `PT${h}H`;
 }
