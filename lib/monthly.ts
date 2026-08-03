@@ -1,18 +1,22 @@
 import { connectDb } from "./db";
 import { MONTHLY_HOUR_CAP } from "./env";
-import { getLaMonthRangeUtc } from "./la";
+import {
+  buildRegistrationEventMonthFilter,
+  parseCalendarMonthQuery,
+} from "./calendar-la";
 import { RegistrationEvent } from "@/models/RegistrationEvent";
 
 export async function sumSuccessfulHoursThisLaMonth(
   now: Date = new Date(),
 ): Promise<number> {
   await connectDb();
-  const { start, endExclusive } = getLaMonthRangeUtc(now);
+  const { year, month } = parseCalendarMonthQuery({}, now);
+  const monthFilter = buildRegistrationEventMonthFilter(year, month);
   const agg = await RegistrationEvent.aggregate<{ total: number }>([
     {
       $match: {
         status: "success",
-        createdAt: { $gte: start, $lt: endExclusive },
+        ...monthFilter,
       },
     },
     { $group: { _id: null, total: { $sum: "$durationHours" } } },

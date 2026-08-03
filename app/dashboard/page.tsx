@@ -1,9 +1,9 @@
 import Link from "next/link";
 import {
+  buildRegistrationEventMonthFilter,
   formatLocalDateTime,
   formatLocalDateTimeForHtmlTime,
   formatLocalTime,
-  getLaMonthRangeUtcForCalendarMonth,
   groupEventsByLaDate,
   parseCalendarMonthQuery,
 } from "@/lib/calendar-la";
@@ -28,8 +28,7 @@ export default async function DashboardPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  try {
-    await connectDb();
+  await connectDb();
     const now = new Date();
     const sp = (await searchParams) ?? {};
     const { year: calYear, month: calMonth } = parseCalendarMonthQuery(
@@ -44,8 +43,7 @@ export default async function DashboardPage({
     const laDate = formatLocalDateString(now);
     const todayLaKey = formatLocalDateString(now);
 
-    const { start: monthStart, endExclusive: monthEnd } =
-      getLaMonthRangeUtcForCalendarMonth(calYear, calMonth);
+    const monthFilter = buildRegistrationEventMonthFilter(calYear, calMonth);
 
     const [{ usedHours, remainingHours, cap }, events, monthEvents, sched] =
       await Promise.all([
@@ -55,9 +53,7 @@ export default async function DashboardPage({
           .limit(50)
           .lean()
           .exec(),
-        RegistrationEvent.find({
-          createdAt: { $gte: monthStart, $lt: monthEnd },
-        })
+        RegistrationEvent.find(monthFilter)
           .sort({ createdAt: 1 })
           .lean()
           .exec(),
@@ -76,7 +72,7 @@ export default async function DashboardPage({
       }));
     }
 
-    return (
+  return (
       <main className="mx-auto flex w-full min-h-full max-w-4xl flex-col gap-8 px-4 py-10">
         <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -113,10 +109,10 @@ export default async function DashboardPage({
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
             {!sched ? (
               <>
-                No row for today&apos;s LA date yet. Your daily Vercel cron must
-                run once in the Los Angeles midnight window (~12:00–1:59am) before
-                this line appears (Hobby: one run per day). Automatic registration
-                has not completed yet today.
+                No row for today&apos;s parking service date yet. It appears after
+                the daily Vercel Hobby cron runs; hourly scheduling variance can
+                place the actual invocation on the previous LA evening or after
+                midnight. Automatic registration has not completed yet today.
               </>
             ) : (
               <>
@@ -144,12 +140,12 @@ export default async function DashboardPage({
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">viewpoint</code>{" "}
             is the run instant sent to the API.{" "}
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">duration</code>{" "}
-            (e.g. PT7H) counts from that instant. One cron job uses{" "}
-            <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">30 7 * * *</code>{" "}
-            (07:30 UTC daily; Hobby: one run per day). Midnight LA ≈ **06:30 UTC** (PDT) or
-            **07:30 UTC** (PST); this cron uses **07:30 UTC**. Actual run may
-            be a few minutes later after cold start. Displayed times use the Los Angeles
-            local clock, not UTC.
+            (e.g. PT7H) counts from that instant. The cron uses{" "}
+            <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">30 6 * * *</code>{" "}
+            (06:30 UTC daily; Hobby: one run per day). Automatic runs are
+            assigned to the cron&apos;s UTC service date so Vercel&apos;s hourly timing
+            variance cannot move them to the wrong parking day. Displayed
+            timestamps use the Los Angeles local clock.
           </p>
         </section>
 
@@ -215,37 +211,5 @@ export default async function DashboardPage({
           </Link>
         </p>
       </main>
-    );
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return (
-      <div className="mx-auto max-w-lg px-4 py-16">
-        <h1 className="text-xl font-semibold">Database unavailable</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          {message}
-        </p>
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
-          <li>
-            In Vercel → your project → <strong>Settings → Environment Variables</strong>
-            , set <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">MONGODB_URI</code>{" "}
-            to your <strong>MongoDB Atlas</strong> connection string (the same kind as{" "}
-            <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">mongodb+srv://…</code>).
-            Localhost-only URIs do not work on Vercel.
-          </li>
-          <li>
-            In Atlas → <strong>Network Access</strong>, add <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">0.0.0.0/0</code>{" "}
-            (or Vercel’s IPs) so serverless functions can connect.
-          </li>
-          <li>
-            Redeploy after changing variables.
-          </li>
-        </ul>
-        <p className="mt-6 text-sm">
-          <Link href="/" className="text-zinc-600 underline dark:text-zinc-400">
-            ← Home
-          </Link>
-        </p>
-      </div>
-    );
-  }
+  );
 }

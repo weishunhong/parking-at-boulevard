@@ -27,9 +27,9 @@ export type CronRunResult =
     };
 
 /**
- * Single daily UTC cron (`30 7 * * *` → 07:30 UTC). LA midnight mapping you use:
- * PDT (UTC−7): **06:30 UTC** · PST (UTC−8): **07:30 UTC** — this schedule matches **07:30 UTC**
- * (PST midnight); PDT hits **00:30 LA**. Winter 07:30 UTC is **23:30 LA** (hour 23).
+ * Pro-mode guard for precise, repeated cron ticks around LA midnight.
+ * Hobby mode deliberately bypasses this guard because Vercel may move a daily
+ * invocation within the hour.
  */
 export function isLaHourInCronWindow(
   clock: { hour: number; minute: number },
@@ -43,19 +43,33 @@ export function isLaHourInCronWindow(
   );
 }
 
+/**
+ * The daily Hobby cron is keyed by its UTC schedule date. With `30 6 * * *`,
+ * that UTC date is the intended parking service date even when Vercel invokes
+ * the function on the previous LA evening. Pro mode retains LA-date behavior.
+ */
+export function getCronServiceDate(
+  now: Date,
+  mode: CronScheduleMode,
+): string {
+  return mode === "hobby"
+    ? now.toISOString().slice(0, 10)
+    : formatLaDateString(now);
+}
+
 export async function runScheduledAutoRegistration(
   now: Date = new Date(),
 ): Promise<CronRunResult> {
   await connectDb();
 
   const clock = getLaClock(now);
-  const laDate = formatLaDateString(now);
   const mode = getCronScheduleMode();
+  const laDate = getCronServiceDate(now, mode);
 
   const wStart = SCHEDULE_LA_WINDOW_START_MINUTE;
   const wEnd = SCHEDULE_LA_WINDOW_END_MINUTE;
 
-  if (!isLaHourInCronWindow(clock, mode)) {
+  if (mode === "pro" && !isLaHourInCronWindow(clock, mode)) {
     return {
       ok: true,
       skipped: true,
@@ -64,7 +78,10 @@ export async function runScheduledAutoRegistration(
     };
   }
 
-  if (clock.minute < wStart || clock.minute > wEnd) {
+  if (
+    mode === "pro" &&
+    (clock.minute < wStart || clock.minute > wEnd)
+  ) {
     return {
       ok: true,
       skipped: true,
@@ -142,6 +159,7 @@ export async function runScheduledAutoRegistration(
     const result = await registerViaAutomation();
     await RegistrationEvent.create({
       createdAt: new Date(),
+      serviceDate: laDate,
       status: result.success ? "success" : "failure",
       durationHours: result.durationHours,
       message: result.message,
@@ -180,8 +198,10 @@ export async function runManualRegistration(): Promise<{
 }> {
   await connectDb();
   const result = await registerViaAutomation();
+  const createdAt = new Date();
   await RegistrationEvent.create({
-    createdAt: new Date(),
+    createdAt,
+    serviceDate: formatLaDateString(createdAt),
     status: result.success ? "success" : "failure",
     durationHours: result.durationHours,
     message: result.message,

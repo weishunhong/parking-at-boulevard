@@ -2,11 +2,11 @@ import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 const scheduleStateSchema = new Schema(
   {
-    /** LA calendar date YYYY-MM-DD */
+    /** Intended parking service date YYYY-MM-DD. */
     laDate: { type: String, required: true, unique: true, index: true },
     /** Minute within the target LA hour (0–59). */
     targetMinute: { type: Number, required: true, min: 0, max: 59 },
-    /** LA wall hour (0–23) when the schedule row was first created (e.g. 0 = midnight hour). */
+    /** Observed LA wall hour (0–23) when the schedule row was created. */
     targetHourLa: { type: Number, required: false, min: 0, max: 23 },
     /** When the automatic run finished (success or failure). */
     autoRunCompletedAt: { type: Date, required: false, default: null },

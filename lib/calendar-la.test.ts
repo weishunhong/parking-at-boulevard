@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildRegistrationEventMonthFilter,
   buildLaCalendarGrid,
   formatLocalDateTime,
   formatLocalDateTimeForHtmlTime,
@@ -8,6 +9,23 @@ import {
   parseCalendarMonthQuery,
   shiftCalendarMonth,
 } from "./calendar-la";
+
+describe("buildRegistrationEventMonthFilter", () => {
+  it("uses serviceDate and falls back to createdAt for legacy events", () => {
+    const filter = buildRegistrationEventMonthFilter(2026, 8);
+
+    expect(filter.$or[0]).toEqual({
+      serviceDate: { $gte: "2026-08-01", $lt: "2026-09-01" },
+    });
+    expect(filter.$or[1]).toMatchObject({ serviceDate: null });
+    expect(filter.$or[1].createdAt.$gte.toISOString()).toBe(
+      "2026-08-01T07:00:00.000Z",
+    );
+    expect(filter.$or[1].createdAt.$lt.toISOString()).toBe(
+      "2026-09-01T07:00:00.000Z",
+    );
+  });
+});
 
 describe("getLaMonthRangeUtcForCalendarMonth", () => {
   it("returns April 2026 LA month bounds", () => {
@@ -39,6 +57,18 @@ describe("groupEventsByLaDate", () => {
       { createdAt: new Date("2026-04-02T10:00:00.000Z") },
     ]);
     expect([...map.values()].every((arr) => arr.length >= 1)).toBe(true);
+  });
+
+  it("groups by service date while keeping the actual trigger timestamp", () => {
+    const event = {
+      createdAt: new Date("2026-08-02T06:45:00.000Z"),
+      serviceDate: "2026-08-02",
+    };
+
+    const map = groupEventsByLaDate([event]);
+
+    expect(map.get("2026-08-02")).toEqual([event]);
+    expect(map.has("2026-08-01")).toBe(false);
   });
 });
 

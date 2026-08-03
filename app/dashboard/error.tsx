@@ -2,10 +2,10 @@
 
 export default function DashboardError({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
   return (
     <div className="mx-auto max-w-lg px-4 py-16">
@@ -25,7 +25,7 @@ export default function DashboardError({
       </p>
       <button
         type="button"
-        onClick={() => reset()}
+        onClick={() => unstable_retry()}
         className="mt-6 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
       >
         Try again

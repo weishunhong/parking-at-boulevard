@@ -45,6 +45,34 @@ export function getLaMonthRangeUtcForCalendarMonth(
   return { start, endExclusive };
 }
 
+/**
+ * Mongo filter for a parking service month. New events use `serviceDate`;
+ * legacy events without it fall back to their actual LA creation timestamp.
+ */
+export function buildRegistrationEventMonthFilter(
+  year: number,
+  month: number,
+) {
+  const startKey = `${year}-${String(month).padStart(2, "0")}-01`;
+  const nextMo = month === 12 ? 1 : month + 1;
+  const nextY = month === 12 ? year + 1 : year;
+  const endKey = `${nextY}-${String(nextMo).padStart(2, "0")}-01`;
+  const { start, endExclusive } = getLaMonthRangeUtcForCalendarMonth(
+    year,
+    month,
+  );
+
+  return {
+    $or: [
+      { serviceDate: { $gte: startKey, $lt: endKey } },
+      {
+        serviceDate: null,
+        createdAt: { $gte: start, $lt: endExclusive },
+      },
+    ],
+  };
+}
+
 export type LaCalendarCell = {
   day: number | null;
   /** `yyyy-MM-dd` in LA, or null for padding cells */
@@ -91,6 +119,8 @@ export function shiftCalendarMonth(
 
 export type RegistrationEventLike = {
   createdAt: Date | string;
+  /** Intended parking day; legacy events may not have this field. */
+  serviceDate?: string | null;
 };
 
 export function groupEventsByLaDate<T extends RegistrationEventLike>(
@@ -98,7 +128,7 @@ export function groupEventsByLaDate<T extends RegistrationEventLike>(
 ): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const ev of events) {
-    const key = formatLocalDateString(new Date(ev.createdAt));
+    const key = ev.serviceDate ?? formatLocalDateString(new Date(ev.createdAt));
     const list = map.get(key) ?? [];
     list.push(ev);
     map.set(key, list);
