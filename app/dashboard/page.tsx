@@ -141,8 +141,8 @@ export default async function DashboardPage({
             is the run instant sent to the API.{" "}
             <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">duration</code>{" "}
             (e.g. PT7H) counts from that instant. The cron uses{" "}
-            <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">30 6 * * *</code>{" "}
-            (06:30 UTC daily; Hobby: one run per day). Automatic runs are
+            <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">30 7 * * *</code>{" "}
+            (07:30 UTC daily, with hourly precision on Hobby). Automatic runs are
             assigned to the cron&apos;s UTC service date so Vercel&apos;s hourly timing
             variance cannot move them to the wrong parking day. Displayed
             timestamps use the Los Angeles local clock.

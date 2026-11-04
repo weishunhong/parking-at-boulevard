@@ -14,7 +14,7 @@ Next.js dashboard for automated parking permit registration: monthly hour cap (L
 
 - After a successful manual registration, open DevTools → **Network**, copy the **POST** request URL into `PARKING_POST_URL` (or `PARKING_POST_RELATIVE_PATH`). [`lib/register.ts`](lib/register.ts) GETs the permit page (optional `PARKING_SKIP_PAGE_GET=true` then POSTs JSON built in [`lib/parking-post.ts`](lib/parking-post.ts); override with `PARKING_POST_BODY_JSON` using `{{VEHICLE}}` placeholders).
 
-- **Cron (Vercel Hobby):** [`vercel.json`](vercel.json) stays at **`30 6 * * *`** — once per UTC day. Hobby timing has hourly variance, so [`lib/schedule.ts`](lib/schedule.ts) keys each invocation to the cron's UTC date instead of rejecting it by its observed LA wall time. That UTC date is the intended parking `serviceDate`, preventing a pre-midnight invocation from colliding with the previous day's completed run. Default `CRON_SCHEDULE_MODE` is **`hobby`**.
+- **Cron (Vercel Hobby)** runs once daily at **`30 7 * * *`** in [`vercel.json`](vercel.json). Vercel can trigger at any point in the 07:00 UTC hour. In Los Angeles, that is 11:00–11:59 p.m. the previous evening during standard time and 12:00–12:59 a.m. during daylight saving time. [`lib/schedule.ts`](lib/schedule.ts) uses the UTC date as the parking `serviceDate`, so a pre-midnight run counts toward the intended day. Default `CRON_SCHEDULE_MODE` is **`hobby`**.
 
 - **Cron (Vercel Pro):** set `CRON_SCHEDULE_MODE=pro` in env and replace the `crons[0].schedule` in `vercel.json` with a multi-minute pattern (e.g. `*/5 9-11 * * *`) so random target minutes work again.
 

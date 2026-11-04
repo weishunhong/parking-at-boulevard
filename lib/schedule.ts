@@ -44,9 +44,8 @@ export function isLaHourInCronWindow(
 }
 
 /**
- * The daily Hobby cron is keyed by its UTC schedule date. With `30 6 * * *`,
- * that UTC date is the intended parking service date even when Vercel invokes
- * the function on the previous LA evening. Pro mode retains LA-date behavior.
+ * The daily Hobby cron uses its UTC date as the parking service date even when
+ * Vercel invokes it on the previous LA evening. Pro mode uses the LA date.
  */
 export function getCronServiceDate(
   now: Date,
