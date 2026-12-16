@@ -12,7 +12,7 @@ Next.js dashboard for automated parking permit registration: monthly hour cap (L
 
 ## Automation
 
-- After a successful manual registration, open DevTools → **Network**, copy the **POST** request URL into `PARKING_POST_URL` (or `PARKING_POST_RELATIVE_PATH`). [`lib/register.ts`](lib/register.ts) GETs the permit page (optional `PARKING_SKIP_PAGE_GET=true` then POSTs JSON built in [`lib/parking-post.ts`](lib/parking-post.ts); override with `PARKING_POST_BODY_JSON` using `{{VEHICLE}}` placeholders).
+- Configure the permit POST endpoint with `PARKING_POST_URL` (or `PARKING_POST_RELATIVE_PATH`). The app exchanges `PARKING_PASSCODE` and `PARKING_HOME` for a fresh resident permit token, then submits the parking form with that token. Keep credentials out of the endpoint URL and any `PARKING_POST_BODY_JSON` field overrides. Set `PARKING_SKIP_PAGE_GET=true` to skip the optional permit page GET.
 
 - **Cron (Vercel Hobby)** runs once daily at **`30 7 * * *`** in [`vercel.json`](vercel.json). Vercel can trigger at any point in the 07:00 UTC hour. In Los Angeles, that is 11:00–11:59 p.m. the previous evening during standard time and 12:00–12:59 a.m. during daylight saving time. [`lib/schedule.ts`](lib/schedule.ts) uses the UTC date as the parking `serviceDate`, so a pre-midnight run counts toward the intended day. Default `CRON_SCHEDULE_MODE` is **`hobby`**.
 

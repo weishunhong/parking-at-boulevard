@@ -1,6 +1,5 @@
 import { REGISTRATION_DURATION_HOURS } from "./env";
 import {
-  buildPostJsonBody,
   postParkingRegistration,
   resolveParkingPostUrl,
 } from "./parking-post";
@@ -20,7 +19,7 @@ export type RegisterResult = {
 };
 
 /**
- * Permit page GET + optional JSON POST to PropertyBoss-style API.
+ * Optional permit page GET, resident token exchange, and permit form POST.
  * Configure `PARKING_POST_URL` or `PARKING_POST_RELATIVE_PATH` from browser HAR.
  *
  * `SKIP_PARKING_REGISTRATION=true` — record a dry-run success without calling the network.
@@ -151,19 +150,7 @@ async function submitPermitFlow(
     };
   }
 
-  try {
-    buildPostJsonBody(form, at);
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return {
-      success: false,
-      message,
-      durationHours,
-      metadata: { postUrl: postUrl.slice(0, 300) },
-    };
-  }
-
-  const post = await postParkingRegistration(form, at);
+  const post = await postParkingRegistration(postUrl, form, at);
 
   if (!post.ok) {
     return {
@@ -171,7 +158,6 @@ async function submitPermitFlow(
       message: `Registration API HTTP ${post.status}: ${parseApiErrorHint(post.bodyText)}`,
       durationHours,
       metadata: {
-        postUrl: postUrl.slice(0, 400),
         status: post.status,
       },
     };
@@ -186,9 +172,8 @@ async function submitPermitFlow(
         message: `Registration API HTTP ${post.status} OK, but send (email) HTTP ${send.status}: ${parseApiErrorHint(send.bodyText)}`,
         durationHours,
         metadata: {
-          postUrl: postUrl.slice(0, 400),
-          sendUrl: sendUrl.slice(0, 400),
-          responsePreview: post.bodyText.slice(0, 500),
+          status: post.status,
+          sendStatus: send.status,
         },
       };
     }
@@ -197,9 +182,8 @@ async function submitPermitFlow(
       message: `Registration API HTTP ${post.status} OK; send HTTP ${send.status} OK`,
       durationHours,
       metadata: {
-        postUrl: postUrl.slice(0, 400),
-        responsePreview: post.bodyText.slice(0, 500),
-        sendUrl: sendUrl.slice(0, 400),
+        status: post.status,
+        sendStatus: send.status,
       },
     };
   }
@@ -209,8 +193,7 @@ async function submitPermitFlow(
     message: `Registration API HTTP ${post.status} OK`,
     durationHours,
     metadata: {
-      postUrl: postUrl.slice(0, 400),
-      responsePreview: post.bodyText.slice(0, 500),
+      status: post.status,
     },
   };
 }

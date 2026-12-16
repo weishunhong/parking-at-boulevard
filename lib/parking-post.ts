@@ -8,7 +8,6 @@ export function parkingPostPlaceholders(
   return {
     SMART_DECAL: form.smartDecalNumber ?? "",
     VEHICLE: form.vehiclePlate ?? "",
-    PASSCODE: form.passcode ?? "",
     HOME: form.home ?? "",
     LOCATION: form.locationId ?? "",
     LIFETIME: form.lifetimeIso,
@@ -44,12 +43,8 @@ export function resolveParkingPostUrl(
   if (full) {
     try {
       const u = new URL(full);
-      if (u.searchParams.has("duration")) {
-        u.searchParams.set("duration", form.lifetimeIso);
-      }
-      if (u.searchParams.has("viewpoint")) {
-        u.searchParams.set("viewpoint", at.toISOString());
-      }
+      u.searchParams.set("duration", form.lifetimeIso);
+      u.searchParams.set("viewpoint", at.toISOString());
       return u.toString();
     } catch {
       return full;
@@ -83,7 +78,6 @@ export function buildDefaultPostPayload(
     smartDecal: form.smartDecalNumber,
     media: form.smartDecalNumber,
     vehicle: form.vehiclePlate,
-    passcode: form.passcode,
     location: form.locationId,
     lifetime: form.lifetimeIso,
     home: form.home,
@@ -113,32 +107,113 @@ export function buildPostJsonBody(
 }
 
 export async function postParkingRegistration(
+  postUrl: string,
   form: ParkingFormEnv,
   at: Date = new Date(),
 ): Promise<{ ok: boolean; status: number; bodyText: string }> {
-  const url = resolveParkingPostUrl(form, at);
-  if (!url) {
-    throw new Error("missing_post_url");
+  const url = new URL(postUrl);
+  const apiBase = new URL(form.apiBaseUrl);
+  if (
+    url.origin !== apiBase.origin || url.protocol !== "https:" ||
+    url.username || url.password || apiBase.username || apiBase.password
+  ) {
+    throw new Error("Parking registration must use the configured HTTPS API origin");
   }
-  const body = buildPostJsonBody(form, at);
-  const cookie = form.cookie ?? "";
-  const bearer = process.env.PARKING_BEARER_TOKEN?.trim();
+  const location = url.searchParams.get("location") || form.tenantSlug;
+  const policy = url.searchParams.get("policy") || form.policyId;
+  const unit = form.home;
+  const passcode = form.passcode;
+  if (!unit || !passcode) {
+    throw new Error("Permit token exchange requires PARKING_HOME and PARKING_PASSCODE");
+  }
+
+  const fields: unknown = JSON.parse(buildPostJsonBody(form, at));
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+    throw new Error("Parking registration fields must be a JSON object");
+  }
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    if (isPermitCredentialField(key) || value == null || value === "") continue;
+    if (!["string", "number", "boolean"].includes(typeof value)) {
+      throw new Error("Parking registration fields must contain scalar values");
+    }
+    body.set(key, String(value));
+  }
+  // The captured URL can contain a raw passcode. Only copy permit form fields.
+  const submitUrl = new URL(apiBase.origin);
+  submitUrl.pathname = url.pathname;
+  for (const key of ["media", "vehicle", "space", "email", "tel", "name", "notes", "reason"]) {
+    const value = url.searchParams.get(key);
+    if (value) body.set(key, value);
+  }
+  body.delete("issue");
+  body.set("location", location);
+  body.set("policy", policy);
+  body.set("duration", form.lifetimeIso);
+
+  for (const key of ["location", "policy", "media", "vehicle", "space", "duration"]) {
+    const value = body.get(key);
+    if (typeof value === "string") submitUrl.searchParams.set(key, value);
+  }
+  submitUrl.searchParams.set("viewpoint", at.toISOString());
+  submitUrl.searchParams.set("issue", "true");
+  submitUrl.searchParams.set("operation", "issue");
+  submitUrl.searchParams.set("auth_method", "resident");
 
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
     Accept: "application/json",
     "User-Agent": "parking-at-boulevard/1.0",
-    ...(cookie ? { Cookie: cookie } : {}),
-    ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
   };
-
-  const res = await fetch(url, {
+  const tokenUrl = new URL("/v1/accounts/auth/tokens", apiBase.origin);
+  tokenUrl.search = new URLSearchParams({
+    location,
+    policy,
+    tenant: unit,
+    viewpoint: at.toISOString(),
+    operation: "exchange",
+    for: "issue",
+    auth_method: "resident",
+    "log.client": "parkingattendant-v1",
+    "log.limit": "permits",
+  }).toString();
+  const exchange = await fetch(tokenUrl, {
     method: "POST",
-    redirect: "follow",
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+    headers,
+    body: new URLSearchParams({
+      location,
+      tenant: unit,
+      password: passcode,
+      limit: "permits",
+      context: policy,
+    }),
+  });
+  if (!exchange.ok) {
+    throw new Error(`Permit token exchange HTTP ${exchange.status}`);
+  }
+  const authorization: { token?: unknown } | null = await exchange.json().catch(() => null);
+  const token = authorization?.token;
+  if (typeof token !== "string" || !token.trim()) {
+    throw new Error("Permit token exchange returned no token");
+  }
+  body.set("tenant", token);
+
+  const res = await fetch(submitUrl, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
     headers,
     body,
   });
 
-  const bodyText = await res.text();
+  const bodyText = (await res.text())
+    .replaceAll(token, "[redacted]")
+    .replaceAll(passcode, "[redacted]");
   return { ok: res.ok, status: res.status, bodyText };
+}
+
+function isPermitCredentialField(key: string): boolean {
+  return /token|password|passcode|authorization|authentication/i.test(key) ||
+    /^(?:tenant|home|account|cookie|payment)(?:[._-]|$)/i.test(key);
 }
